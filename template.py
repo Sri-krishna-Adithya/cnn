@@ -79,12 +79,12 @@ train_loader=DataLoader(train_dataset,batch_size=32,shuffle=True)
 test_loader=DataLoader(test_dataset,batch_size=32,shuffle=True)
 
 
-age_loss=nn.L1Loss()
+age_loss=nn.MSELoss()
 gender_loss=nn.BCELoss()
 
-optimizer=optim.Adam(model.parameters(),lr=0.001)
+optimizer=optim.AdamW(model.parameters(),lr=0.00001)
 
-for epoch in range(10):
+for epoch in range(150):
     model.train()
     loss1=0
     for images,age,gender in train_loader:

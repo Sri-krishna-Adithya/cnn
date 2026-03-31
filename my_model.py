@@ -1,51 +1,55 @@
-import os
-import torch
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from PIL import Image
-from torch.utils.data import Dataset, DataLoader
 import torchvision.transforms as transforms
-import torchvision.models as models
 import torch.nn as nn
-import torch.optim as optim
+
 
 class my_net(nn.Module):
     def __init__(self):
         super().__init__()
-        self.resnet=models.resnet50(pretrained=True)
-        self.resnet=nn.Sequential(*list(self.resnet.children())[:-1])
+        self.feature=nn.Sequential(
 
-        for param in self.resnet.parameters():
-            param.requires_grad = False
+            nn.Conv2d(3,256,kernel_size=3, padding='same'),#For detecting the edges
+            nn.ReLU(),
+            nn.MaxPool2d(kernel_size=2, stride=2),
 
+            nn.Conv2d(256,256,kernel_size=3, padding='same'),
+            nn.ReLU(),
+            nn.MaxPool2d(kernel_size=2, stride=2),
 
-        #Age branch
-
-        self.age_fc1=nn.Linear(2048,512)
-        self.age_fc2=nn.Linear(512,512)
-        self.age=nn.Linear(512,1)
-
-        self.relu=nn.ReLU()
+            nn.Conv2d(256,128,kernel_size=3, padding='same'),
+            nn.ReLU(),
+            nn.MaxPool2d(kernel_size=2, stride=2)
+        )
         self.sigmoid=nn.Sigmoid()
+        self.age_fc=nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(27*27*128,512),
+            nn.ReLU(),
+            nn.Dropout(p=0.5),
 
-        #Gender branch
-        self.gender_fc1=nn.Linear(2048,512)
-        self.gender_fc2=nn.Linear(512,512)
-        self.gender=nn.Linear(512,1)
+            nn.Linear(512,256),
+            nn.ReLU(),
+            nn.Dropout(p=0.5),
+
+            nn.Linear(256,1),
+        )
+        self.gender_fc=nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(27*27*128,512),
+            nn.ReLU(),
+            nn.Dropout(p=0.5),
+
+            nn.Linear(512,256),
+            nn.ReLU(),
+            nn.Dropout(p=0.5),
+
+            nn.Linear(256,1),
+        )
+
+
 
     def forward(self,x):
-
-        a=self.resnet(x) #The feature map will be in 2d due to the feature maps which needs to be falttened to get the weights there(Logic)
-        a=torch.flatten(a,1)
-
-
-
-        age_output=self.relu(self.age_fc1(a))
-        age_output=self.relu(self.age_fc2(age_output))
-        age_output=self.age(age_output)
-
-        gender_output=self.relu(self.gender_fc1(a))
-        gender_output=self.relu(self.gender_fc2(gender_output))
-        gender_output=self.sigmoid(self.gender(gender_output))
-
+        conv_features=self.feature(x)
+        age_output=self.age_fc(conv_features)
+        gender_output=self.gender_fc(conv_features)
+        gender_output=self.sigmoid(gender_output)
         return age_output,gender_output
